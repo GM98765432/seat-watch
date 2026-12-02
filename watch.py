@@ -20,8 +20,8 @@ from pathlib import Path
 KST = timezone(timedelta(hours=9))
 STATE_FILE = Path(__file__).with_name("state.json")
 
-# 좌석 우선순위 (사용자 지정): B석 > A석 > S석 > C석. R석은 감시하지 않음.
-PRIORITY = ["B석", "A석", "S석", "C석"]
+# 감시 등급 (사용자 지정, 12/2 변경): B석만. 예전 설정은 ["B석", "A석", "S석", "C석"].
+PRIORITY = ["B석"]
 
 # 같은 등급에 이 수 이상 남아 있을 때만 알린다 (연석 가능성이 있는 경우만).
 # 잔여석 API는 등급별 개수만 주므로, 실제로 붙어 있는지는 예매 화면에서 확인해야 한다.
@@ -34,12 +34,13 @@ PERFORMANCES = [
         "starts": datetime(2026, 12, 24, 20, 0, tzinfo=KST),
         "sac_url": "https://www.sac.or.kr/site/main/show/show_view?SN=81233",
     },
-    {
-        "goods": "25017207",
-        "label": "12/30(수) 20:00 KBS교향악단 제833회 정기연주회 〈합창〉",
-        "starts": datetime(2026, 12, 30, 20, 0, tzinfo=KST),
-        "sac_url": "https://www.sac.or.kr/site/main/show/show_view?SN=74852",
-    },
+    # 12/2 변경: 12/30 공연은 감시하지 않음. 다시 켜려면 아래 주석을 해제.
+    # {
+    #     "goods": "25017207",
+    #     "label": "12/30(수) 20:00 KBS교향악단 제833회 정기연주회 〈합창〉",
+    #     "starts": datetime(2026, 12, 30, 20, 0, tzinfo=KST),
+    #     "sac_url": "https://www.sac.or.kr/site/main/show/show_view?SN=74852",
+    # },
 ]
 
 SEATS_API = "https://nol.yanolja.com/ticket/products/api/remaining-seats?goodsCode={goods}&playSeq=001"
