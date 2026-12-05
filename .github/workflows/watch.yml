@@ -9,6 +9,10 @@ on:
         description: "현재 잔여석으로 테스트 알람·카카오톡 보내기"
         type: boolean
         default: false
+      sky_test:
+        description: "시부야 스카이 현재 잔여석으로 테스트 알람 보내기"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,12 +37,21 @@ jobs:
           PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
         run: python3 watch.py ${{ inputs.test && '--test' || '' }}
 
+      # 합창 감시가 실패해도 시부야 스카이 감시는 돌아간다.
+      - name: 시부야 스카이 잔여석 확인
+        if: ${{ !cancelled() }}
+        env:
+          PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
+          PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
+        run: python3 shibuya_sky.py ${{ inputs.sky_test && '--test' || '' }}
+
       - name: 상태 저장
+        if: ${{ !cancelled() }}
         run: |
-          if [ -n "$(git status --porcelain state.json)" ]; then
+          if [ -n "$(git status --porcelain state.json sky_state.json)" ]; then
             git config user.name "seat-watch-bot"
             git config user.email "seat-watch-bot@users.noreply.github.com"
-            git add state.json
+            git add state.json sky_state.json
             git commit -m "잔여석 상태 갱신"
             git push
           fi
