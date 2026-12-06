@@ -42,7 +42,9 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
-          PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
+          # 시부야 스카이 알림만 받는 사람을 따로 둘 때: SKY_PUSHOVER_USER_KEY에 Pushover 그룹 키를 넣는다.
+          # 없으면 합창과 같은 PUSHOVER_USER_KEY(나)로 보낸다.
+          PUSHOVER_USER_KEY: ${{ secrets.SKY_PUSHOVER_USER_KEY || secrets.PUSHOVER_USER_KEY }}
         run: python3 shibuya_sky.py ${{ inputs.sky_test && '--test' || '' }}
 
       - name: 상태 저장
