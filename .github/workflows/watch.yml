@@ -24,7 +24,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 9   # 시부야 스카이는 한 번 실행에 약 4분 30초 동안 30초마다 반복 확인
     steps:
       - uses: actions/checkout@v4
 

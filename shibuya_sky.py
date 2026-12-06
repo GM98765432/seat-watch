@@ -12,6 +12,7 @@
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -25,6 +26,11 @@ TARGETS = [
     {"date": date(2026, 12, 19), "time": "16:00"},
     {"date": date(2026, 12, 19), "time": "16:20"},
 ]
+
+# 확인 간격(초)과 한 번 실행될 때 반복 확인하는 총 시간(초).
+# Cloudflare가 5분마다 실행을 걸므로 LOOP_SECONDS는 5분보다 조금 짧게 둔다.
+INTERVAL = int(os.environ.get("SKY_INTERVAL", "30"))
+LOOP_SECONDS = int(os.environ.get("SKY_LOOP_SECONDS", "270"))
 
 # 이 수 이상 남아 있고, 직전 조회보다 늘었을 때 알린다.
 MIN_SEATS = 1
@@ -141,8 +147,8 @@ def label(t):
     return f"{d.month}/{d.day}({'월화수목금토일'[d.weekday()]}) {t['time']}"
 
 
-def main():
-    test_mode = "--test" in sys.argv
+def check_once(state, test_mode):
+    """한 번 조회해서, 새로 생긴 좌석이 있으면 알람을 보낸다. state는 그 자리에서 갱신한다."""
     now = datetime.now(JST)
     active = [
         t for t in TARGETS
@@ -150,21 +156,24 @@ def main():
     ]
     if not active and not test_mode:
         print("감시할 시간대가 모두 지나 SHIBUYA SKY 감시를 종료합니다.")
-        return
+        return False
 
-    state = load_state()
     lines, link, any_gained = [], None, False
+    cache = {}  # 같은 날짜는 상품별로 한 번만 조회한다.
     for t in active or TARGETS:
         for p in PRODUCTS:
             key = f"{t['date'].isoformat()} {t['time']} {p['lang']}"
             try:
-                qty = fetch_slots(p, t["date"]).get(t["time"], 0)
+                ck = (p["lang"], t["date"])
+                if ck not in cache:
+                    cache[ck] = fetch_slots(p, t["date"])
+                qty = cache[ck].get(t["time"], 0)
             except Exception as exc:  # noqa: BLE001
                 # 조회 실패는 Actions 기록에만 남기고, 이전 상태는 그대로 둔다.
                 print(f"조회 실패 {key}: {exc}")
                 continue
             prev = state["seats"].get(key, 0)
-            print(f"{label(t)} {p['name']}: {qty}석 (직전 {prev}석)")
+            print(f"{now:%H:%M:%S} {label(t)} {p['name']}: {qty}석 (직전 {prev}석)")
             gained = qty >= MIN_SEATS and qty > prev
             any_gained = any_gained or gained
             if gained or test_mode:
@@ -182,8 +191,24 @@ def main():
             alarm_send(head, "\n".join(lines), link or PRODUCTS[0]["url"])
         except Exception as exc:  # noqa: BLE001
             print(f"[알림 실패] {exc}")
+    return True
 
-    # 좌석 수가 바뀔 때만 파일이 달라지므로, 커밋도 그때만 생긴다.
+
+def main():
+    test_mode = "--test" in sys.argv
+    state = load_state()
+    # 한 번 실행되면 LOOP_SECONDS 동안 INTERVAL초마다 반복 확인한다.
+    # Cloudflare가 5분마다 실행을 걸어 주므로, 결과적으로 약 30초 간격으로 확인하게 된다.
+    deadline = time.monotonic() + (0 if test_mode else LOOP_SECONDS)
+    while True:
+        if not check_once(state, test_mode):
+            break
+        # 좌석 수가 바뀔 때만 파일이 달라지므로, 커밋도 그때만 생긴다.
+        save_state(state)
+        if time.monotonic() + INTERVAL > deadline:
+            break
+        time.sleep(INTERVAL)
+        test_mode = False  # 테스트 알람은 첫 번째 확인에서 한 번만 보낸다.
     save_state(state)
 
 
