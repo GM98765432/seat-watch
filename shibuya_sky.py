@@ -20,8 +20,9 @@ from pathlib import Path
 JST = timezone(timedelta(hours=9))
 STATE_FILE = Path(__file__).with_name("sky_state.json")
 
-# 감시 대상 (사용자 지정, 12/5): 12/19(토) 16:20~16:39 입장
+# 감시 대상 (사용자 지정): 12/19(토) 16:00~16:19 입장(12/6 추가), 16:20~16:39 입장(12/5)
 TARGETS = [
+    {"date": date(2026, 12, 19), "time": "16:00"},
     {"date": date(2026, 12, 19), "time": "16:20"},
 ]
 
