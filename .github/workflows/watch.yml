@@ -9,10 +9,6 @@ on:
         description: "현재 잔여석으로 테스트 알람·카카오톡 보내기"
         type: boolean
         default: false
-      sky_test:
-        description: "시부야 스카이 현재 잔여석으로 테스트 알람 보내기"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -24,7 +20,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 9   # 시부야 스카이는 한 번 실행에 약 4분 30초 동안 30초마다 반복 확인
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -37,23 +33,13 @@ jobs:
           PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
         run: python3 watch.py ${{ inputs.test && '--test' || '' }}
 
-      # 합창 감시가 실패해도 시부야 스카이 감시는 돌아간다.
-      - name: 시부야 스카이 잔여석 확인
-        if: ${{ !cancelled() }}
-        env:
-          PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
-          # 시부야 스카이 알림만 받는 사람을 따로 둘 때: SKY_PUSHOVER_USER_KEY에 Pushover 그룹 키를 넣는다.
-          # 없으면 합창과 같은 PUSHOVER_USER_KEY(나)로 보낸다.
-          PUSHOVER_USER_KEY: ${{ secrets.SKY_PUSHOVER_USER_KEY || secrets.PUSHOVER_USER_KEY }}
-        run: python3 shibuya_sky.py ${{ inputs.sky_test && '--test' || '' }}
-
       - name: 상태 저장
         if: ${{ !cancelled() }}
         run: |
-          if [ -n "$(git status --porcelain state.json sky_state.json)" ]; then
+          if [ -n "$(git status --porcelain state.json)" ]; then
             git config user.name "seat-watch-bot"
             git config user.email "seat-watch-bot@users.noreply.github.com"
-            git add state.json sky_state.json
+            git add state.json
             git commit -m "잔여석 상태 갱신"
             git push
           fi
